@@ -170,6 +170,12 @@ from lerobot.cameras.opencv import OpenCVCameraConfig  # noqa: F401
 from lerobot.cameras.realsense import RealSenseCameraConfig  # noqa: F401
 from lerobot.cameras.zmq import ZMQCameraConfig  # noqa: F401
 from lerobot.configs import parser
+
+from project.config import *
+from lerobot.cameras.chesster import ChessterCamera
+from project.vision.cnn_classifier import ChessCNNClassifier
+from lerobot.scripts.lerobot_record import recognize_chess_move
+
 from lerobot.robots import (  # noqa: F401
     Robot,
     RobotConfig,
@@ -185,6 +191,7 @@ from lerobot.robots import (  # noqa: F401
     reachy2,
     rebot_b601_follower,
     so_follower,
+    make_robot_from_config,
     unitree_g1 as unitree_g1_robot,
 )
 from lerobot.rollout import (
@@ -255,6 +262,26 @@ def rollout(cfg: RolloutConfig):
     )
 
     try:
+        robot = ctx.hardware.robot_wrapper.inner
+
+        chess_camera = robot.cameras["top"]
+        chess_camera_2 = robot.cameras["front"]
+
+        if not isinstance(chess_camera, ChessterCamera):
+            raise TypeError(
+                f"Expected ChessterCamera, got {type(chess_camera).__name__}"
+            )
+
+        chess_cnn = ChessCNNClassifier(CNN_MODEL_PATH)
+
+        move = recognize_chess_move(chess_camera, chess_cnn, 100)
+
+        if move is not None:
+            chess_camera.set_move(move)
+            if chess_camera_2 is not None:
+                chess_camera_2.set_move(move)
+            logger.info("Detected chess move: %s", move.uci())
+
         strategy.setup(ctx)
         if cfg.interactive:
             logger.info("Rollout setup complete — starting interactive session (robot idle until /start)")
