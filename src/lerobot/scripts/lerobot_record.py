@@ -162,6 +162,7 @@ from lerobot.utils.cycle_timer import CycleTimer
 from lerobot.utils.feature_utils import build_dataset_frame, combine_feature_dicts
 from lerobot.utils.import_utils import register_third_party_plugins
 from lerobot.utils.keyboard_input import init_keyboard_listener
+from lerobot.utils.robot_utils import precise_sleep
 from lerobot.utils.utils import (
     init_logging,
     log_say,
@@ -260,8 +261,8 @@ def record_loop(
     display_compressed_images: bool = False,
 
     chess_camera: ChessterCamera | None = None,
+    chess_camera_2: ChessterCamera | None = None,
     chess_cnn=None,
-    chess_board=None,
     timer: CycleTimer | None = None,
 ) -> None:
     """Drive the robot from the teleoperator at *fps*, optionally recording each frame.
@@ -312,11 +313,13 @@ def record_loop(
     timestamp = 0.0
     
     # -- CHESSTER --
-    if chess_camera.get_move() is None and chess_camera is not None and chess_cnn is not None and chess_board is not None:
+    if chess_camera.get_move() is None and chess_camera is not None and chess_cnn is not None:
         move = recognize_chess_move(chess_camera, chess_cnn, 100)
 
         if move is not None:
             chess_camera.set_move(move)
+            if chess_camera_2 is not None:
+                chess_camera_2.set_move(move)
             logging.info(f"Detected chess move: {move.uci()}")
 
     # -- CHESSTER END --
@@ -431,12 +434,12 @@ def record(
     )
 
     robot = make_robot_from_config(cfg.robot)
-    chess_camera = robot.cameras["front"]
+    chess_camera = robot.cameras["top"]
+    chess_camera_2 = robot.cameras["front"]
     if not isinstance(chess_camera, ChessterCamera):
         raise TypeError(f"Expected chess_camera to be ChessterCamera but got {chess_camera}")
 
     chess_cnn = ChessCNNClassifier(CNN_MODEL_PATH)
-    chess_board = BoardState()
 
     teleop = make_teleoperator_from_config(cfg.teleop) if cfg.teleop is not None else None
 
@@ -554,8 +557,8 @@ def record(
                     timer=timer,
 
                     chess_camera=chess_camera,
+                    chess_camera_2=chess_camera_2,
                     chess_cnn=chess_cnn,
-                    chess_board=chess_board,
                 )
 
                 # Execute a few seconds without recording to give time to manually reset the environment
@@ -580,11 +583,13 @@ def record(
                         display_compressed_images=display_compressed_images,
 
                         chess_camera=chess_camera,
+                        chess_camera_2=chess_camera_2,
                         chess_cnn=chess_cnn,
-                        chess_board=chess_board,
                     )
 
                 chess_camera.set_move(None)
+                if chess_camera_2 is not None:
+                    chess_camera_2.set_move(None)
 
                 if events["rerecord_episode"]:
                     log_say("Re-record episode", cfg.play_sounds)
@@ -646,12 +651,12 @@ def choose_random_move(cnn_state) -> chess.Move:
     from_index = random.choice(black_squares)
     to_index = random.choice(empty_squares)
 
-    from_square = chess.square(from_index % 8, 7 - from_index // 8)
-    to_square = chess.square(to_index % 8, 7 - to_index // 8)
+    from_square = chess.square(from_index % 8, 7 - (from_index // 8))
+    to_square = chess.square(to_index % 8, 7 - (to_index // 8))
 
     return chess.Move(from_square, to_square)
 
-def recognize_chess_move(camera: ChessterCamera, cnn, max_frames: int = 10) -> chess.Move:
+def recognize_chess_move(camera: ChessterCamera, cnn, max_frames: int = 100) -> chess.Move:
     last_err = "Unknown error"
 
     for attempt in range(max_frames):
@@ -661,7 +666,7 @@ def recognize_chess_move(camera: ChessterCamera, cnn, max_frames: int = 10) -> c
             precise_sleep(0.1)
             continue
 
-        #cv2.imwrite(f"debug_frame_{attempt}.jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+        cv2.imwrite(f"debug_frame_{attempt}.jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
         if camera.corners is None:
             last_err = "Could not detect corners from camera."
