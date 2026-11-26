@@ -38,6 +38,7 @@ from lerobot.utils.errors import DeviceNotConnectedError
 from ..camera import Camera
 from ..utils import get_cv2_rotation
 from .configuration_opencv import ColorMode, OpenCVCameraConfig
+from project.vision.camera_calibration.undistort import getDistortionMaps
 
 # NOTE(Steven): The maximum opencv device index depends on your operating system. For instance,
 # if you have 3 cameras, they should be associated to index 0, 1, and 2. This is the case
@@ -123,6 +124,16 @@ class OpenCVCamera(Camera):
         self.capture_width: int | None = None
         self.capture_height: int | None = None
         self._reset_connection_settings()
+
+        self._map1, self._map2 = None, None
+
+        idx = getattr(self.config, 'camera_index', getattr(self.config, 'index_or_path', None))
+
+        if str(idx) == "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:3.4.4:1.0-video-index0":
+            self._map1, self._map2 = getDistortionMaps(3)
+
+        if str(idx) == "/dev/v4l/by-path/pci-0000:00:14.0-usb-0:3.4.3:1.0-video-index0":
+            self._map1, self._map2 = getDistortionMaps(4)
 
     def __str__(self) -> str:
         return f"{self.__class__.__name__}({self.index_or_path})"
@@ -451,6 +462,9 @@ class OpenCVCamera(Camera):
 
         if self.rotation in [cv2.ROTATE_90_CLOCKWISE, cv2.ROTATE_90_COUNTERCLOCKWISE, cv2.ROTATE_180]:
             processed_image = cv2.rotate(processed_image, self.rotation)
+
+        if self._map1 is not None and self._map2 is not None:
+            processed_image = cv2.remap(processed_image, self._map1, self._map2, interpolation=cv2.INTER_LINEAR)
 
         return processed_image
 
