@@ -666,7 +666,7 @@ def recognize_chess_move(camera: ChessterCamera, cnn, max_frames: int = 100) -> 
             precise_sleep(0.1)
             continue
 
-        cv2.imwrite(f"debug_frame_{attempt}.jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+        #cv2.imwrite(f"debug_frame_{attempt}.jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
 
         if camera.corners is None:
             last_err = "Could not detect corners from camera."
