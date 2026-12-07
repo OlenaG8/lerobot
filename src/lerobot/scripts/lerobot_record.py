@@ -261,7 +261,6 @@ def record_loop(
     display_compressed_images: bool = False,
 
     chess_camera: ChessterCamera | None = None,
-    chess_camera_2: ChessterCamera | None = None,
     chess_cnn=None,
     timer: CycleTimer | None = None,
 ) -> None:
@@ -318,8 +317,6 @@ def record_loop(
 
         if move is not None:
             chess_camera.set_move(move)
-            if chess_camera_2 is not None:
-                chess_camera_2.set_move(move)
             logging.info(f"Detected chess move: {move.uci()}")
 
     # -- CHESSTER END --
@@ -435,7 +432,6 @@ def record(
 
     robot = make_robot_from_config(cfg.robot)
     chess_camera = robot.cameras["top"]
-    chess_camera_2 = robot.cameras["front"]
     if not isinstance(chess_camera, ChessterCamera):
         raise TypeError(f"Expected chess_camera to be ChessterCamera but got {chess_camera}")
 
@@ -557,7 +553,6 @@ def record(
                     timer=timer,
 
                     chess_camera=chess_camera,
-                    chess_camera_2=chess_camera_2,
                     chess_cnn=chess_cnn,
                 )
 
@@ -583,13 +578,10 @@ def record(
                         display_compressed_images=display_compressed_images,
 
                         chess_camera=chess_camera,
-                        chess_camera_2=chess_camera_2,
                         chess_cnn=chess_cnn,
                     )
 
                 chess_camera.set_move(None)
-                if chess_camera_2 is not None:
-                    chess_camera_2.set_move(None)
 
                 if events["rerecord_episode"]:
                     log_say("Re-record episode", cfg.play_sounds)

@@ -265,7 +265,6 @@ def rollout(cfg: RolloutConfig):
         robot = ctx.hardware.robot_wrapper.inner
 
         chess_camera = robot.cameras["top"]
-        chess_camera_2 = robot.cameras["front"]
 
         if not isinstance(chess_camera, ChessterCamera):
             raise TypeError(
@@ -278,8 +277,6 @@ def rollout(cfg: RolloutConfig):
 
         if move is not None:
             chess_camera.set_move(move)
-            if chess_camera_2 is not None:
-                chess_camera_2.set_move(move)
             logger.info("Detected chess move: %s", move.uci())
 
         strategy.setup(ctx)
